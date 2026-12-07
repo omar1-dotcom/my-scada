@@ -252,6 +252,27 @@
       background-color: var(--accent-red);
     }
 
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .role-badge.admin {
+      color: var(--accent-blue);
+      background-color: rgba(22, 93, 255, 0.1);
+      border: 1px solid rgba(22, 93, 255, 0.25);
+    }
+
+    .role-badge.watcher {
+      color: var(--accent-amber);
+      background-color: rgba(217, 119, 6, 0.12);
+      border: 1px solid rgba(217, 119, 6, 0.3);
+    }
+
     /* KPI Grid */
     .grid-kpi {
       display: grid;
@@ -290,6 +311,13 @@
       margin-top: 10px;
       letter-spacing: -0.02em;
       color: var(--text-main);
+    }
+
+    .kpi-subdate {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      font-weight: 500;
     }
 
     .temp-color { color: var(--accent-blue); }
@@ -373,6 +401,11 @@
       border-color: var(--brand-emerald);
     }
 
+    input[type="number"]:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     button {
       padding: 10px 16px;
       border: none;
@@ -383,13 +416,18 @@
       transition: background-color 0.15s ease, opacity 0.15s ease;
     }
 
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .btn-primary {
       width: 100%;
       background-color: var(--brand-emerald);
       color: #ffffff;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background-color: var(--brand-emerald-hover);
     }
 
@@ -400,9 +438,20 @@
       color: var(--text-secondary);
     }
 
-    .btn-release:hover {
+    .btn-release:hover:not(:disabled) {
       border-color: var(--text-muted);
       color: var(--text-main);
+    }
+
+    .readonly-banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--accent-amber);
+      background-color: rgba(217, 119, 6, 0.1);
+      border: 1px solid rgba(217, 119, 6, 0.25);
     }
 
     /* Event Log */
@@ -411,14 +460,14 @@
       border: 1px solid var(--border-color);
       border-radius: 6px;
       padding: 12px 14px;
-      height: 150px;
+      height: 165px;
       overflow-y: auto;
       font-size: 0.84rem;
       color: var(--text-secondary);
     }
 
     .log-entry {
-      padding: 4px 0;
+      padding: 5px 0;
       border-bottom: 1px solid var(--divider-color);
     }
 
@@ -437,8 +486,23 @@
       font-weight: 600;
     }
 
+    .log-warn {
+      color: var(--accent-amber);
+      font-weight: 600;
+    }
+
+    /* Hidden on Screen — Structured Print/PDF Report Table */
+    #printOnlyReport {
+      display: none;
+    }
+
     /* Print / PDF Styling */
     @media print {
+      @page {
+        margin: 14mm;
+        size: A4 portrait;
+      }
+
       body {
         background-color: #ffffff !important;
         color: #181c24 !important;
@@ -449,27 +513,67 @@
       .top-bar,
       .header-actions button,
       .card-tools button,
-      #controlCard {
+      #controlCard,
+      #liveLogCard {
         display: none !important;
       }
 
       .header-card,
       .card {
         background-color: #ffffff !important;
-        border: 1px solid #dce1e8 !important;
+        border: 1px solid #cbd5e1 !important;
         box-shadow: none !important;
         break-inside: avoid;
+        margin-bottom: 14px !important;
       }
 
       .main-grid {
         grid-template-columns: 1fr !important;
       }
 
-      .log-box {
-        height: auto !important;
-        max-height: 260px !important;
-        overflow: visible !important;
+      .chart-container {
+        height: 230px !important;
+      }
+
+      #printOnlyReport {
+        display: block !important;
+        margin-top: 16px;
+      }
+
+      .print-meta-box {
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin-bottom: 14px;
         background-color: #f8fafc !important;
+        font-size: 0.82rem;
+        line-height: 1.6;
+        break-inside: avoid;
+      }
+
+      .print-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+      }
+
+      .print-table th {
+        background-color: #f1f5f9 !important;
+        color: #181c24 !important;
+        font-weight: 600;
+        text-align: left;
+        padding: 8px 10px;
+        border: 1px solid #cbd5e1;
+      }
+
+      .print-table td {
+        padding: 6px 10px;
+        border: 1px solid #cbd5e1;
+        color: #1e293b !important;
+      }
+
+      .print-table tr {
+        break-inside: avoid;
       }
     }
   </style>
@@ -485,7 +589,7 @@
   <div id="loginView" class="login-wrapper">
     <div class="brand-tag">EMQX CLOUD &bull; WSS 8084</div>
     <h2>SCADA Operator Console</h2>
-    <p>Sign in with your broker operator credentials.</p>
+    <p>Sign in with your Admin or Watcher credentials.</p>
 
     <div id="loginError" class="error-msg"></div>
 
@@ -518,6 +622,7 @@
         <div class="subtitle">Gateway: edge_sim_01 &bull; Device: RoomController_1261679</div>
       </div>
       <div class="header-actions">
+        <div id="roleBadge" class="role-badge admin">Admin (Read/Write)</div>
         <div id="connStatus" class="status-badge">
           <span class="status-dot"></span>
           <span id="connText">Connected</span>
@@ -538,15 +643,16 @@
         <div id="targetSetpoint" class="kpi-value setpoint-color">00.0 °C</div>
       </div>
       <div class="card kpi-card kpi-time">
-        <div class="kpi-label">Last Packet Received</div>
-        <div id="lastUpdate" class="kpi-value" style="font-size: 1.65rem; padding-top: 4px;">00:00:00</div>
+        <div class="kpi-label">Last Reading Timestamp</div>
+        <div id="lastUpdate" class="kpi-value" style="font-size: 1.65rem; padding-top: 2px;">00:00:00</div>
+        <div id="lastUpdateDate" class="kpi-subdate">----/--/--</div>
       </div>
     </section>
 
     <section class="main-grid">
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Live Thermal Telemetry</span>
+          <span class="card-title">Thermal Telemetry Trend</span>
           <div class="card-tools">
             <span id="recordCount" class="record-count">0 saved</span>
             <button class="btn-outline btn-sm" onclick="downloadChartPNG()">Save PNG</button>
@@ -563,21 +669,42 @@
           <span class="card-title">Setpoint Control</span>
         </div>
         <div class="control-group">
+          <div id="readonlyBanner" class="readonly-banner">
+            Read-Only Watcher Session &mdash; Control authority restricted by broker ACL.
+          </div>
           <div>
             <label for="setpointInput">Target Temperature (°C)</label>
             <input type="number" id="setpointInput" value="24.5" step="0.5" min="10" max="35" />
           </div>
-          <button class="btn-primary" onclick="sendOverride()">Apply Override</button>
-          <button class="btn-release" onclick="sendRelease()">Release to Auto</button>
+          <button id="overrideBtn" class="btn-primary" onclick="sendOverride()">Apply Override</button>
+          <button id="releaseBtn" class="btn-release" onclick="sendRelease()">Release to Auto</button>
         </div>
       </div>
     </section>
 
-    <section class="card">
+    <!-- Screen-only scrolling event log -->
+    <section id="liveLogCard" class="card">
       <div class="card-header">
         <span class="card-title">System Event Log</span>
       </div>
       <div id="eventLog" class="log-box"></div>
+    </section>
+
+    <!-- Print/PDF-only structured report with dates & full data table -->
+    <section id="printOnlyReport">
+      <div id="printMetaBox" class="print-meta-box"></div>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Gateway / Device</th>
+            <th>Indoor Temp (°C)</th>
+            <th>Target Setpoint (°C)</th>
+            <th>Delivery Mode</th>
+          </tr>
+        </thead>
+        <tbody id="printTableBody"></tbody>
+      </table>
     </section>
   </div>
 
@@ -586,9 +713,8 @@
     const COMMAND_TOPIC = 'scada/edge_sim_01/command';
     const HISTORY_STORAGE_KEY = 'scada_telemetry_history';
     const MAX_STORED_RECORDS = 1000;
-    const MAX_CHART_POINTS = 50;
+    const MAX_CHART_POINTS = 60;
 
-    // Force identical Inter typography across all Chart.js canvas numbers and labels
     Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     Chart.defaults.font.size = 12;
     Chart.defaults.font.weight = '500';
@@ -596,6 +722,8 @@
     let client = null;
     let telemetryChart = null;
     let telemetryHistory = [];
+    let isReadOnlyUser = false;
+    let activeUsername = '';
 
     function formatTime(dateObj) {
       return dateObj.toLocaleTimeString('en-GB', {
@@ -606,11 +734,15 @@
       });
     }
 
-    function formatDateTime(dateObj) {
+    function formatDate(dateObj) {
       const y = dateObj.getFullYear();
       const m = String(dateObj.getMonth() + 1).padStart(2, '0');
       const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d} ${formatTime(dateObj)}`;
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDateTime(dateObj) {
+      return `${formatDate(dateObj)} ${formatTime(dateObj)}`;
     }
 
     function updateRecordCounter() {
@@ -632,10 +764,40 @@
         const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
         if (raw) {
           telemetryHistory = JSON.parse(raw);
+          // Ensure chronological order on load
+          telemetryHistory.sort((a, b) => (a.ts || 0) - (b.ts || 0));
           updateRecordCounter();
         }
       } catch (e) {
         telemetryHistory = [];
+      }
+    }
+
+    function applyUserRole(username) {
+      activeUsername = username;
+      const normalized = username.toLowerCase();
+      isReadOnlyUser = normalized.includes('watcher') || normalized.includes('viewer') || normalized.includes('guest');
+
+      const roleBadge = document.getElementById('roleBadge');
+      const banner = document.getElementById('readonlyBanner');
+      const input = document.getElementById('setpointInput');
+      const overrideBtn = document.getElementById('overrideBtn');
+      const releaseBtn = document.getElementById('releaseBtn');
+
+      if (isReadOnlyUser) {
+        roleBadge.textContent = 'Watcher (Read-Only)';
+        roleBadge.className = 'role-badge watcher';
+        banner.style.display = 'block';
+        input.disabled = true;
+        overrideBtn.disabled = true;
+        releaseBtn.disabled = true;
+      } else {
+        roleBadge.textContent = 'Admin (Read/Write)';
+        roleBadge.className = 'role-badge admin';
+        banner.style.display = 'none';
+        input.disabled = false;
+        overrideBtn.disabled = false;
+        releaseBtn.disabled = false;
       }
     }
 
@@ -685,16 +847,18 @@
       document.getElementById('connectBtn').disabled = false;
     }
 
-    function addLog(message, isCommand = false) {
+    function addLog(message, styleType = 'normal', customTimestamp = null) {
       const logBox = document.getElementById('eventLog');
-      const now = formatTime(new Date());
+      const stamp = customTimestamp || formatDateTime(new Date());
       const entry = document.createElement('div');
       entry.className = 'log-entry';
-      entry.innerHTML = `<span class="log-time">${now}</span> <span class="${isCommand ? 'log-cmd' : ''}">${message}</span>`;
+      let spanClass = '';
+      if (styleType === 'cmd') spanClass = 'log-cmd';
+      if (styleType === 'warn') spanClass = 'log-warn';
+      entry.innerHTML = `<span class="log-time">[${stamp}]</span> <span class="${spanClass}">${message}</span>`;
       logBox.prepend(entry);
     }
 
-    // Ensures exported PNGs and printed charts always have a crisp solid background
     const canvasBackgroundPlugin = {
       id: 'customCanvasBackgroundColor',
       beforeDraw: (chart) => {
@@ -708,32 +872,39 @@
       }
     };
 
-    function initChart() {
-      if (telemetryChart) return;
-      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-      const ctx = document.getElementById('telemetryChart').getContext('2d');
-
-      // Populate initial chart from stored history (last MAX_CHART_POINTS)
+    function syncChartFromHistory() {
+      if (!telemetryChart) return;
       const recentSlice = telemetryHistory.slice(-MAX_CHART_POINTS);
-      const initialLabels = recentSlice.map(r => r.timeLabel);
-      const initialTemps = recentSlice.map(r => r.temp);
-      const initialSetpoints = recentSlice.map(r => r.setpoint);
+      telemetryChart.data.labels = recentSlice.map(r => r.timeLabel);
+      telemetryChart.data.datasets[0].data = recentSlice.map(r => r.temp);
+      telemetryChart.data.datasets[1].data = recentSlice.map(r => r.setpoint);
+      telemetryChart.update();
 
       if (recentSlice.length > 0) {
         const last = recentSlice[recentSlice.length - 1];
         document.getElementById('indoorTemp').textContent = `${last.temp.toFixed(1)} °C`;
         document.getElementById('targetSetpoint').textContent = `${last.setpoint.toFixed(1)} °C`;
         document.getElementById('lastUpdate').textContent = last.timeLabel;
+        document.getElementById('lastUpdateDate').textContent = last.dateLabel || last.isoTime.split(' ')[0];
       }
+    }
+
+    function initChart() {
+      if (telemetryChart) {
+        syncChartFromHistory();
+        return;
+      }
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const ctx = document.getElementById('telemetryChart').getContext('2d');
 
       telemetryChart = new Chart(ctx, {
         type: 'line',
         data: {
-          labels: initialLabels,
+          labels: [],
           datasets: [
             {
               label: 'Indoor Temp (°C)',
-              data: initialTemps,
+              data: [],
               borderColor: '#165dff',
               backgroundColor: 'rgba(22, 93, 255, 0.08)',
               borderWidth: 2,
@@ -743,7 +914,7 @@
             },
             {
               label: 'Target Setpoint (°C)',
-              data: initialSetpoints,
+              data: [],
               borderColor: '#00b173',
               borderWidth: 2,
               borderDash: [5, 5],
@@ -757,7 +928,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          animation: { duration: 250 },
+          animation: { duration: 200 },
           scales: {
             x: {
               ticks: {
@@ -788,6 +959,11 @@
               titleFont: { family: "'Inter', sans-serif", size: 12, weight: '600' },
               bodyFont: { family: "'Inter', sans-serif", size: 12, weight: '500' },
               callbacks: {
+                title: function(items) {
+                  const idx = items[0].dataIndex;
+                  const recentSlice = telemetryHistory.slice(-MAX_CHART_POINTS);
+                  return recentSlice[idx] ? recentSlice[idx].isoTime : items[0].label;
+                },
                 label: function(context) {
                   return `${context.dataset.label}: ${Number(context.parsed.y).toFixed(1)} °C`;
                 }
@@ -796,6 +972,8 @@
           }
         }
       });
+
+      syncChartFromHistory();
     }
 
     function handleLogin(event) {
@@ -814,13 +992,16 @@
       btn.disabled = true;
 
       const brokerUrl = `wss://${brokerHost}:8084/mqtt`;
-      const clientId = 'scada_ui_' + Math.random().toString(16).substring(2, 10);
+      // Persistent clientId + clean: false enables EMQX QoS 1 offline queue recovery on browser reconnect
+      const safeUserKey = username.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const clientId = `scada_ui_persistent_${safeUserKey}`;
 
       client = mqtt.connect(brokerUrl, {
         clientId,
         username,
         password,
-        reconnectPeriod: 4000
+        clean: false,
+        reconnectPeriod: 3000
       });
 
       client.on('connect', () => {
@@ -830,6 +1011,8 @@
           localStorage.removeItem('scada_emqx_creds');
         }
 
+        applyUserRole(username);
+
         document.getElementById('loginView').style.display = 'none';
         document.getElementById('dashboardView').style.display = 'block';
         initChart();
@@ -838,8 +1021,16 @@
         statusEl.classList.remove('offline');
         document.getElementById('connText').textContent = 'Connected';
 
-        addLog(`Authenticated as ${username}`);
-        client.subscribe(TELEMETRY_TOPIC);
+        if (telemetryHistory.length > 0) {
+          const lastCached = telemetryHistory[telemetryHistory.length - 1];
+          addLog(`Restored ${telemetryHistory.length} cached readings (last saved: ${lastCached.isoTime})`, 'cmd');
+        }
+
+        addLog(
+          `Connected as ${username} (${isReadOnlyUser ? 'Read-Only Watcher' : 'Admin Read/Write'}) — QoS 1 persistent session active`,
+          isReadOnlyUser ? 'warn' : 'cmd'
+        );
+        client.subscribe(TELEMETRY_TOPIC, { qos: 1 });
       });
 
       client.on('error', (err) => {
@@ -851,45 +1042,46 @@
         const statusEl = document.getElementById('connStatus');
         statusEl.classList.add('offline');
         document.getElementById('connText').textContent = 'Reconnecting';
+        addLog('Network connection interrupted — waiting for reconnect & backlog sync...', 'warn');
       });
 
       client.on('message', (topic, message) => {
         try {
           const data = JSON.parse(message.toString());
           if (data.telemetry) {
+            const ts = Number(data.timestamp) || Math.floor(Date.now() / 1000);
             const temp = parseFloat(data.telemetry.indoor_temperature);
             const setpoint = parseFloat(data.telemetry.target_setpoint);
-            const dateObj = new Date(data.timestamp * 1000);
+            const dateObj = new Date(ts * 1000);
             const timeLabel = formatTime(dateObj);
+            const dateLabel = formatDate(dateObj);
             const isoTime = formatDateTime(dateObj);
 
-            document.getElementById('indoorTemp').textContent = `${temp.toFixed(1)} °C`;
-            document.getElementById('targetSetpoint').textContent = `${setpoint.toFixed(1)} °C`;
-            document.getElementById('lastUpdate').textContent = timeLabel;
+            // Detect if packet was buffered offline (>10s older than current time)
+            const ageSeconds = Math.floor(Date.now() / 1000) - ts;
+            const isBacklog = ageSeconds > 10;
+            const sourceTag = isBacklog ? 'Backlog Sync' : 'Live';
 
-            // Append to persistent history
-            telemetryHistory.push({ isoTime, timeLabel, temp, setpoint });
-            if (telemetryHistory.length > MAX_STORED_RECORDS) {
-              telemetryHistory.shift();
+            // Deduplicate by timestamp so replayed packets never duplicate existing points
+            const exists = telemetryHistory.some(r => r.ts === ts);
+            if (!exists) {
+              telemetryHistory.push({ ts, isoTime, dateLabel, timeLabel, temp, setpoint, source: sourceTag });
+              telemetryHistory.sort((a, b) => a.ts - b.ts);
+              if (telemetryHistory.length > MAX_STORED_RECORDS) {
+                telemetryHistory.shift();
+              }
+              saveHistoryToBrowser();
+              syncChartFromHistory();
             }
-            saveHistoryToBrowser();
 
-            // Update live chart
-            telemetryChart.data.labels.push(timeLabel);
-            telemetryChart.data.datasets[0].data.push(temp);
-            telemetryChart.data.datasets[1].data.push(setpoint);
-
-            if (telemetryChart.data.labels.length > MAX_CHART_POINTS) {
-              telemetryChart.data.labels.shift();
-              telemetryChart.data.datasets[0].data.shift();
-              telemetryChart.data.datasets[1].data.shift();
+            if (isBacklog) {
+              addLog(`[Backlog Recovered] Indoor: ${temp.toFixed(1)} °C | Setpoint: ${setpoint.toFixed(1)} °C`, 'cmd', isoTime);
+            } else {
+              addLog(`Indoor: ${temp.toFixed(1)} °C | Setpoint: ${setpoint.toFixed(1)} °C`, 'normal', isoTime);
             }
-            telemetryChart.update();
-
-            addLog(`Indoor: ${temp.toFixed(1)} °C | Setpoint: ${setpoint.toFixed(1)} °C`);
           }
         } catch (e) {
-          addLog(`Payload error: ${e.message}`);
+          addLog(`Payload error: ${e.message}`, 'warn');
         }
       });
     }
@@ -899,9 +1091,12 @@
         return alert('No readings recorded yet to export.');
       }
 
-      let csvContent = 'Date_Time,Gateway_ID,Device_ID,Indoor_Temperature_C,Target_Setpoint_C\n';
+      let csvContent = 'Date,Time,Date_Time,Gateway_ID,Device_ID,Indoor_Temperature_C,Target_Setpoint_C,Delivery_Mode\n';
       telemetryHistory.forEach(row => {
-        csvContent += `${row.isoTime},edge_sim_01,RoomController_1261679,${row.temp.toFixed(1)},${row.setpoint.toFixed(1)}\n`;
+        const dPart = row.dateLabel || row.isoTime.split(' ')[0];
+        const tPart = row.timeLabel;
+        const mode = row.source || 'Live';
+        csvContent += `${dPart},${tPart},${row.isoTime},edge_sim_01,RoomController_1261679,${row.temp.toFixed(1)},${row.setpoint.toFixed(1)},${mode}\n`;
       });
 
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -916,7 +1111,7 @@
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      addLog(`Exported ${telemetryHistory.length} readings to CSV`, true);
+      addLog(`Exported ${telemetryHistory.length} dated readings to CSV`, 'cmd');
     }
 
     function downloadChartPNG() {
@@ -931,13 +1126,53 @@
       link.click();
       document.body.removeChild(link);
 
-      addLog('Downloaded trend chart as PNG', true);
+      addLog('Downloaded trend chart as PNG', 'cmd');
+    }
+
+    function buildPrintableReport() {
+      const metaBox = document.getElementById('printMetaBox');
+      const tbody = document.getElementById('printTableBody');
+      tbody.innerHTML = '';
+
+      const generatedAt = formatDateTime(new Date());
+      if (telemetryHistory.length === 0) {
+        metaBox.innerHTML = `<strong>Report Generated:</strong> ${generatedAt} &bull; <strong>Operator:</strong> ${activeUsername} &bull; <strong>Status:</strong> No telemetry records stored.`;
+        return;
+      }
+
+      const temps = telemetryHistory.map(r => r.temp);
+      const minTemp = Math.min(...temps).toFixed(1);
+      const maxTemp = Math.max(...temps).toFixed(1);
+      const avgTemp = (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1);
+      const startRange = telemetryHistory[0].isoTime;
+      const endRange = telemetryHistory[telemetryHistory.length - 1].isoTime;
+
+      metaBox.innerHTML = `
+        <strong>Report Generated:</strong> ${generatedAt} &nbsp;|&nbsp;
+        <strong>Operator:</strong> ${activeUsername} (${isReadOnlyUser ? 'Watcher' : 'Admin'})<br/>
+        <strong>Recording Period:</strong> ${startRange} &rarr; ${endRange} (${telemetryHistory.length} total readings)<br/>
+        <strong>Thermal Summary:</strong> Min: ${minTemp} °C &nbsp;&bull;&nbsp; Avg: ${avgTemp} °C &nbsp;&bull;&nbsp; Max: ${maxTemp} °C
+      `;
+
+      // Populate full table newest-first so latest dates appear at top
+      const reversed = [...telemetryHistory].reverse();
+      reversed.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row.isoTime}</td>
+          <td>edge_sim_01 / RoomController_1261679</td>
+          <td>${row.temp.toFixed(1)} °C</td>
+          <td>${row.setpoint.toFixed(1)} °C</td>
+          <td>${row.source || 'Live'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
     }
 
     function printReport() {
+      buildPrintableReport();
       const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
       if (currentTheme === 'dark') {
-        // Temporarily switch chart colors to light mode for crisp printing
         applyTheme('light');
         setTimeout(() => {
           window.print();
@@ -962,22 +1197,34 @@
         telemetryChart.data.datasets[1].data = [];
         telemetryChart.update();
       }
-      addLog('Cleared stored browser telemetry history', true);
+      document.getElementById('indoorTemp').textContent = '00.0 °C';
+      document.getElementById('targetSetpoint').textContent = '00.0 °C';
+      document.getElementById('lastUpdate').textContent = '00:00:00';
+      document.getElementById('lastUpdateDate').textContent = '----/--/--';
+      addLog('Cleared stored browser telemetry history', 'cmd');
     }
 
     function sendOverride() {
+      if (isReadOnlyUser) {
+        addLog('Blocked Override: Watcher role has read-only authority', 'warn');
+        return;
+      }
       if (!client || !client.connected) return alert('Not connected.');
       const val = parseFloat(document.getElementById('setpointInput').value);
       if (isNaN(val)) return alert('Enter a valid temperature.');
 
-      client.publish(COMMAND_TOPIC, JSON.stringify({ action: 'override', setpoint: val }));
-      addLog(`Applied Override: ${val.toFixed(1)} °C`, true);
+      client.publish(COMMAND_TOPIC, JSON.stringify({ action: 'override', setpoint: val }), { qos: 1 });
+      addLog(`Applied Override: ${val.toFixed(1)} °C`, 'cmd');
     }
 
     function sendRelease() {
+      if (isReadOnlyUser) {
+        addLog('Blocked Release: Watcher role has read-only authority', 'warn');
+        return;
+      }
       if (!client || !client.connected) return alert('Not connected.');
-      client.publish(COMMAND_TOPIC, JSON.stringify({ action: 'release' }));
-      addLog('Released to Auto Control', true);
+      client.publish(COMMAND_TOPIC, JSON.stringify({ action: 'release' }), { qos: 1 });
+      addLog('Released to Auto Control', 'cmd');
     }
 
     function logout() {
