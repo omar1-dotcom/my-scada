@@ -672,11 +672,14 @@
 
     const TELEMETRY_TOPIC = 'scada/edge_sim_01/telemetry';
     const COMMAND_TOPIC = 'scada/edge_sim_01/command';
+    const STATUS_TOPIC = 'scada/edge_sim_01/status';
     const HISTORY_REQ_TOPIC = 'scada/edge_sim_01/history_req';
     const HISTORY_RES_TOPIC = 'scada/edge_sim_01/history_res';
+
     const HISTORY_STORAGE_KEY = 'scada_telemetry_history';
     const MAX_STORED_RECORDS = 5000;
     const MAX_CHART_POINTS = 60;
+    const GATEWAY_TIMEOUT_MS = 15000; // Mark Disconnected if no data arrives for >15s
 
     Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     Chart.defaults.font.size = 12;
@@ -687,6 +690,38 @@
     let telemetryHistory = [];
     let isReadOnlyUser = false;
     let activeUsername = '';
+
+    let lastGatewayPacketMs = 0;
+    let gatewayWatchdogTimer = null;
+    let isBrokerConnected = false;
+    let isGatewayOnline = false;
+
+    function updateConnectionBadge(online, labelText) {
+      const statusEl = document.getElementById('connStatus');
+      const textEl = document.getElementById('connText');
+      if (online) {
+        statusEl.classList.remove('offline');
+        textEl.textContent = labelText || 'Connected';
+      } else {
+        statusEl.classList.add('offline');
+        textEl.textContent = labelText || 'Disconnected';
+      }
+    }
+
+    function startGatewayWatchdog() {
+      if (gatewayWatchdogTimer) clearInterval(gatewayWatchdogTimer);
+      gatewayWatchdogTimer = setInterval(() => {
+        if (!isBrokerConnected) return;
+        const silenceMs = Date.now() - lastGatewayPacketMs;
+        if (lastGatewayPacketMs > 0 && silenceMs > GATEWAY_TIMEOUT_MS) {
+          if (isGatewayOnline) {
+            isGatewayOnline = false;
+            updateConnectionBadge(false, 'Disconnected');
+            addLog('Gateway telemetry stopped (no data received for >15s) — marked Disconnected.', 'warn');
+          }
+        }
+      }, 2000);
+    }
 
     function formatTime(dateObj) {
       return dateObj.toLocaleTimeString('en-GB', {
@@ -999,15 +1034,17 @@
         document.getElementById('dashboardView').style.display = 'block';
         initChart();
 
-        const statusEl = document.getElementById('connStatus');
-        statusEl.classList.remove('offline');
-        document.getElementById('connText').textContent = 'Connected';
+        isBrokerConnected = true;
+        lastGatewayPacketMs = Date.now();
+        isGatewayOnline = true;
+        updateConnectionBadge(true, 'Connected');
+        startGatewayWatchdog();
 
         addLog(`Connected as ${username} — syncing centralized gateway history...`, 'cmd');
 
         client.subscribe(TELEMETRY_TOPIC, { qos: 1 });
+        client.subscribe(STATUS_TOPIC, { qos: 1 });
         client.subscribe(HISTORY_RES_TOPIC, { qos: 1 }, () => {
-          // Request unified archive snapshot from edge SQLite so all browsers match
           client.publish(HISTORY_REQ_TOPIC, JSON.stringify({ limit: 500 }), { qos: 1 });
         });
       });
@@ -1018,18 +1055,43 @@
       });
 
       client.on('offline', () => {
-        const statusEl = document.getElementById('connStatus');
-        statusEl.classList.add('offline');
-        document.getElementById('connText').textContent = 'Reconnecting';
-        addLog('Network connection interrupted — waiting for reconnect & sync...', 'warn');
+        isBrokerConnected = false;
+        isGatewayOnline = false;
+        updateConnectionBadge(false, 'Disconnected');
+        addLog('Browser network connection interrupted — reconnecting...', 'warn');
       });
 
       client.on('message', (topic, message) => {
         try {
           const data = JSON.parse(message.toString());
 
+          if (topic === STATUS_TOPIC) {
+            if (data.status === 'offline') {
+              isGatewayOnline = false;
+              updateConnectionBadge(false, 'Disconnected');
+              addLog('Edge gateway went offline.', 'warn');
+            } else if (data.status === 'online') {
+              lastGatewayPacketMs = Date.now();
+              if (!isGatewayOnline && isBrokerConnected) {
+                isGatewayOnline = true;
+                updateConnectionBadge(true, 'Connected');
+                addLog('Edge gateway is back online.', 'cmd');
+              }
+            }
+            return;
+          }
+
           if (topic === HISTORY_RES_TOPIC && Array.isArray(data.records)) {
             const added = mergeHistoryRecords(data.records, 'Gateway Archive');
+            if (telemetryHistory.length > 0) {
+              const newestTs = telemetryHistory[telemetryHistory.length - 1].ts;
+              const ageMs = Date.now() - (newestTs * 1000);
+              if (ageMs > GATEWAY_TIMEOUT_MS) {
+                isGatewayOnline = false;
+                lastGatewayPacketMs = newestTs * 1000;
+                updateConnectionBadge(false, 'Disconnected');
+              }
+            }
             addLog(`Synchronized ${telemetryHistory.length} unified readings from gateway database (${added} new).`, 'cmd');
             return;
           }
@@ -1040,6 +1102,13 @@
             const setpoint = parseFloat(data.telemetry.target_setpoint);
             const dateObj = new Date(ts * 1000);
             const isoTime = formatDateTime(dateObj);
+
+            lastGatewayPacketMs = Date.now();
+            if (!isGatewayOnline && isBrokerConnected) {
+              isGatewayOnline = true;
+              updateConnectionBadge(true, 'Connected');
+              addLog('Live telemetry resumed from edge gateway.', 'cmd');
+            }
 
             const ageSeconds = Math.floor(Date.now() / 1000) - ts;
             const isBacklog = ageSeconds > 10;
@@ -1195,6 +1264,9 @@
     }
 
     function logout() {
+      if (gatewayWatchdogTimer) clearInterval(gatewayWatchdogTimer);
+      isBrokerConnected = false;
+      isGatewayOnline = false;
       if (client) client.end(true);
       document.getElementById('dashboardView').style.display = 'none';
       document.getElementById('loginView').style.display = 'block';
